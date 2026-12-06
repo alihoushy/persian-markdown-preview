@@ -4,9 +4,9 @@
 // selectable and searchable, embeds Vazirmatn, and preserves RTL and links.
 // The paper design lives in styles/print.css.
 
+import { waitForMermaidDiagrams } from './mermaid';
+
 const DIALOG_DISMISS_STORAGE_KEY = 'pmp:pdf-dialog-dismissed';
-const MERMAID_WAIT_TIMEOUT_MS = 5_000;
-const MERMAID_POLL_INTERVAL_MS = 80;
 const TITLE_RESTORE_FALLBACK_MS = 60_000;
 
 /**
@@ -61,26 +61,6 @@ function nextFrame(): Promise<void> {
   });
 }
 
-/**
- * Mermaid renders asynchronously after mount, so a print fired too early would
- * drop the diagrams. Waits until no diagram is still pending (or we time out).
- */
-async function waitForDiagrams(container: HTMLElement | null): Promise<void> {
-  if (!container?.querySelector('pre.mermaid:not([data-processed])')) {
-    return;
-  }
-
-  const deadline = Date.now() + MERMAID_WAIT_TIMEOUT_MS;
-
-  while (Date.now() < deadline) {
-    if (!container.querySelector('pre.mermaid:not([data-processed])')) {
-      return;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, MERMAID_POLL_INTERVAL_MS));
-  }
-}
-
 type ExportPdfOptions = {
   /** Source file name or heading; becomes the suggested PDF name in the print dialog. */
   fileName?: string;
@@ -93,7 +73,7 @@ type ExportPdfOptions = {
  * Resolves once the dialog has been handed over to the browser.
  */
 export async function exportAsPdf({ fileName, container }: ExportPdfOptions = {}): Promise<void> {
-  await waitForDiagrams(container ?? null);
+  await waitForMermaidDiagrams(container ?? null);
   await nextFrame();
 
   // Chromium and Firefox use document.title as the suggested PDF file name.

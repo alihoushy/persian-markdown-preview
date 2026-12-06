@@ -1,20 +1,22 @@
 import type { ThemeScheme } from './themes';
 
-// Mermaid is heavy (~500 KB), so it is imported dynamically only when a rendered
-// document actually contains a ```mermaid block.
-let mermaidReady: Promise<typeof import('mermaid').default> | null = null;
+type Mermaid = typeof import('mermaid').default;
 
-/** The scheme the loaded instance is currently configured for. */
-let configuredScheme: ThemeScheme | null = null;
+let mermaidReady: Promise<Mermaid> | undefined;
+let configuredScheme: ThemeScheme | undefined;
+let renderQueue = Promise.resolve();
+let diagramCounter = 0;
+const pendingRenders = new WeakMap<HTMLElement, Promise<void>>();
 
-function configure(mermaid: typeof import('mermaid').default, scheme: ThemeScheme): void {
+function configure(mermaid: Mermaid, scheme: ThemeScheme): void {
+  if (configuredScheme === scheme) {
+    return;
+  }
+
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
-    // Mermaid draws its own palette rather than inheriting CSS, so the two
-    // built-in schemes are the only lever. Anything finer would mean feeding it
-    // themeVariables read back from the daisyUI tokens, which drifts every time
-    // a theme changes shade.
+    suppressErrorRendering: true,
     theme: scheme === 'dark' ? 'dark' : 'default',
     fontFamily: 'inherit',
   });
@@ -22,86 +24,175 @@ function configure(mermaid: typeof import('mermaid').default, scheme: ThemeSchem
   configuredScheme = scheme;
 }
 
-function loadMermaid(scheme: ThemeScheme): Promise<typeof import('mermaid').default> {
-  if (!mermaidReady) {
-    mermaidReady = import('mermaid').then(({ default: mermaid }) => {
-      configure(mermaid, scheme);
-      return mermaid;
-    });
-  }
+async function renderDiagram(mermaid: Mermaid, source: string): Promise<string> {
+  const id = `mermaid-diagram-${++diagramCounter}`;
 
-  return mermaidReady;
+  try {
+    return (await mermaid.render(id, source)).svg;
+  } catch (error) {
+    const type = mermaid.detectType(source);
+    if (type !== 'flowchart' && type !== 'flowchart-v2') {
+      throw error;
+    }
+
+    // Quote parenthesized pipe labels on retry. Skip quoted text and comments.
+    const normalized = source.replace(
+      /"[^"]*"|^[ \t]*%%[^\r\n]*|((?:-{2,}>|-\.+->|={2,}>)\s*\|)([^|"\r\n]*[()][^|"\r\n]*)\|/gm,
+      (match, opening: string | undefined, label: string | undefined) =>
+        label === undefined ? match : `${opening}"${label.trim()}"|`,
+    );
+
+    if (normalized === source) {
+      throw error;
+    }
+
+    return (await mermaid.render(id, normalized)).svg;
+  }
 }
 
-let diagramCounter = 0;
+function luminance(color: string): number | undefined {
+  const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+  if (!rgb) {
+    return undefined;
+  }
 
-/** Drops rendered SVGs so the next pass redraws them in the new scheme. */
-export function resetRenderedDiagrams(container: HTMLElement | null): void {
-  container?.querySelectorAll<HTMLElement>('pre.mermaid[data-processed]').forEach((node) => {
-    const source = node.getAttribute('data-mermaid-source') || '';
+  const [red, green, blue] = rgb.slice(1).map((channel) => {
+    const value = Number(channel) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
 
-    node.removeAttribute('data-processed');
-    node.classList.remove('mermaid-rendered', 'mermaid-error');
-    node.removeAttribute('title');
-    node.textContent = decodeURIComponent(source);
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** Preserve custom fills and correct labels whose inherited color has poor contrast. */
+function improveFlowchartContrast(svg: SVGSVGElement): void {
+  svg.querySelectorAll('g.node, g.cluster').forEach((group) => {
+    const shape = group.querySelector('.label-container, :scope.cluster > rect');
+    const label = group.querySelector<HTMLElement | SVGElement>('.nodeLabel, .cluster-label span, .label text, .cluster-label text');
+    if (!shape || !label) {
+      return;
+    }
+
+    const property = label instanceof SVGElement ? 'fill' : 'color';
+    const background = luminance(getComputedStyle(shape).fill);
+    const foreground = luminance(getComputedStyle(label)[property]);
+    if (background === undefined || foreground === undefined) {
+      return;
+    }
+
+    const contrast = (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+    if (contrast < 4.5) {
+      const color = background > 0.179 ? '#000' : '#fff';
+      label.style.setProperty(property, color, 'important');
+      label.querySelectorAll('p').forEach((paragraph) => {
+        paragraph.style.setProperty('color', color, 'important');
+      });
+    }
   });
 }
 
-/** Renders every unprocessed <pre class="mermaid"> inside the container to SVG. */
-export async function renderMermaidDiagrams(
-  container: HTMLElement,
+async function renderScheme(
+  mermaid: Mermaid,
+  nodes: HTMLElement[],
   scheme: ThemeScheme,
+  signal: AbortSignal,
 ): Promise<void> {
-  const nodes = Array.from(
-    container.querySelectorAll<HTMLElement>('pre.mermaid:not([data-processed])'),
-  );
-
-  if (nodes.length === 0) {
-    return;
-  }
-
-  let mermaid: typeof import('mermaid').default;
-  try {
-    mermaid = await loadMermaid(scheme);
-  } catch {
-    return;
-  }
-
-  if (configuredScheme !== scheme) {
-    configure(mermaid, scheme);
-  }
-
-  // Label boxes are sized by measuring their text, so measuring before
-  // Vazirmatn has arrived would size them for the fallback font.
-  if ('fonts' in document) {
-    await document.fonts.ready;
-  }
+  configure(mermaid, scheme);
 
   for (const node of nodes) {
-    // The container may have been re-rendered while awaiting the import.
-    if (!node.isConnected) {
+    if (signal.aborted) {
+      return;
+    }
+    if (!node.isConnected || node.querySelector(`:scope > svg[data-mermaid-theme="${scheme}"]`)) {
       continue;
     }
 
-    const source = decodeURIComponent(node.getAttribute('data-mermaid-source') || '');
-    node.setAttribute('data-processed', 'true');
-
     try {
-      diagramCounter += 1;
-      const { svg } = await mermaid.render(`mermaid-diagram-${diagramCounter}`, source);
-
-      if (node.isConnected) {
-        node.innerHTML = svg;
-        node.classList.add('mermaid-rendered');
+      const source = decodeURIComponent(node.dataset.mermaidSource ?? '');
+      const svg = await renderDiagram(mermaid, source);
+      if (signal.aborted || !node.isConnected) {
+        return;
       }
+
+      if (scheme === 'light') {
+        node.innerHTML = svg;
+      } else {
+        node.insertAdjacentHTML('beforeend', svg);
+      }
+
+      const element = node.lastElementChild;
+      if (element instanceof SVGSVGElement) {
+        element.dataset.mermaidTheme = scheme;
+        if (element.classList.contains('flowchart')) {
+          // Keep the labels legible when a wide flowchart needs to scroll.
+          element.style.setProperty('--mermaid-readable-width', `${element.viewBox.baseVal.width * 0.75}px`);
+          improveFlowchartContrast(element);
+        }
+      }
+      node.classList.add('mermaid-rendered');
     } catch (error) {
-      if (node.isConnected) {
+      if (!signal.aborted && node.isConnected && scheme === 'light') {
         node.classList.add('mermaid-error');
-        node.setAttribute(
-          'title',
-          error instanceof Error ? error.message : 'خطا در رسم نمودار Mermaid',
-        );
+        node.title = error instanceof Error ? error.message : 'خطا در رسم نمودار Mermaid';
       }
     }
+  }
+}
+
+export function renderMermaidDiagrams(container: HTMLElement, scheme: ThemeScheme, signal: AbortSignal): void {
+  const render = renderQueue.then(async () => {
+    if (signal.aborted) {
+      return;
+    }
+
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>('pre.mermaid[data-mermaid-source]:not(.mermaid-error)'));
+    if (!nodes.length) {
+      return;
+    }
+
+    let mermaid: Mermaid;
+    try {
+      mermaidReady ??= import('mermaid').then(({ default: instance }) => instance);
+      mermaid = await mermaidReady;
+    } catch {
+      if (!signal.aborted) {
+        nodes.forEach((node) => {
+          node.classList.add('mermaid-error');
+          node.title = 'بارگذاری Mermaid با خطا روبه‌رو شد.';
+        });
+      }
+      return;
+    }
+
+    // Labels are measured during rendering, so wait for Vazirmatn.
+    if ('fonts' in document) {
+      await document.fonts.ready;
+    }
+    // Keep a paper palette for printing, even when the preview uses dark SVGs.
+    await renderScheme(mermaid, nodes, 'light', signal);
+    if (scheme === 'dark' && !signal.aborted) {
+      await renderScheme(mermaid, nodes.filter((node) => !node.classList.contains('mermaid-error')), 'dark', signal);
+    }
+  });
+
+  pendingRenders.set(container, render);
+  // Mermaid's configuration is global. Serialize initialization and rendering.
+  renderQueue = render.catch(() => {});
+}
+
+export async function waitForMermaidDiagrams(printArea: HTMLElement | null): Promise<void> {
+  const preview = printArea?.querySelector<HTMLElement>('.markdown-preview');
+  if (!preview) {
+    return;
+  }
+
+  let pending = pendingRenders.get(preview);
+  while (pending) {
+    await pending;
+    const latest = pendingRenders.get(preview);
+    if (latest === pending) {
+      return;
+    }
+    pending = latest;
   }
 }

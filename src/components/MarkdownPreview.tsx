@@ -5,7 +5,7 @@ import {
   normalizeRtlArrows,
   renderMarkdown,
 } from '../lib/markdown';
-import { renderMermaidDiagrams, resetRenderedDiagrams } from '../lib/mermaid';
+import { renderMermaidDiagrams } from '../lib/mermaid';
 import { useThemeScheme } from '../lib/useThemeScheme';
 
 type MarkdownPreviewProps = {
@@ -14,7 +14,8 @@ type MarkdownPreviewProps = {
 
 export function MarkdownPreview({ markdown }: MarkdownPreviewProps) {
   const previewRef = useRef<HTMLDivElement | null>(null);
-  const html = useMemo(() => renderMarkdown(markdown), [markdown]);
+  // Keep the HTML prop stable so unrelated app renders preserve Mermaid's SVGs.
+  const html = useMemo(() => ({ __html: renderMarkdown(markdown) }), [markdown]);
   const scheme = useThemeScheme();
 
   useEffect(() => {
@@ -22,15 +23,15 @@ export function MarkdownPreview({ markdown }: MarkdownPreviewProps) {
     normalizeRtlArrows(previewRef.current);
   }, [html]);
 
-  // Mermaid bakes its palette into the SVG, so a theme change has to redraw the
-  // diagrams rather than just restyle them.
   useEffect(() => {
-    if (!previewRef.current || !hasMermaidBlocks(previewRef.current)) {
+    const preview = previewRef.current;
+    if (!preview || !hasMermaidBlocks(preview)) {
       return;
     }
 
-    resetRenderedDiagrams(previewRef.current);
-    void renderMermaidDiagrams(previewRef.current, scheme);
+    const controller = new AbortController();
+    renderMermaidDiagrams(preview, scheme, controller.signal);
+    return () => controller.abort();
   }, [html, scheme]);
 
   if (!markdown.trim()) {
@@ -45,7 +46,7 @@ export function MarkdownPreview({ markdown }: MarkdownPreviewProps) {
     <article
       ref={previewRef}
       className="markdown-preview min-h-[320px] min-w-0 max-w-full overflow-hidden rounded-3xl border border-base-content/10 bg-base-100 p-5 shadow-sm sm:p-6 md:p-8"
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={html}
     />
   );
 }

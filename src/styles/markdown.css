@@ -561,9 +561,33 @@
   white-space: normal;
 }
 
-.markdown-preview pre.mermaid svg {
+.markdown-preview pre.mermaid > svg {
+  display: block;
+  margin-inline: auto;
   max-width: 100%;
   height: auto;
+}
+
+.markdown-preview pre.mermaid > svg[data-mermaid-theme="dark"] {
+  display: none;
+}
+
+@media screen {
+  .markdown-preview pre.mermaid > svg {
+    min-width: var(--mermaid-readable-width, 0px);
+  }
+
+  :root[data-scheme="dark"] .markdown-preview pre.mermaid:has(> svg[data-mermaid-theme="dark"]) > svg[data-mermaid-theme="light"] {
+    display: none;
+  }
+
+  :root[data-scheme="dark"] .markdown-preview pre.mermaid > svg[data-mermaid-theme="dark"] {
+    display: block;
+  }
+
+  :root[data-scheme="dark"] .markdown-preview pre.mermaid:not(:has(> svg[data-mermaid-theme="dark"])) > svg[data-mermaid-theme="light"] {
+    background: white;
+  }
 }
 
 .markdown-preview pre.mermaid.mermaid-error {
