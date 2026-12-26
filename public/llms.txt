@@ -1,0 +1,12 @@
+# Persian Markdown Preview | پیش‌نمایش مارک‌داون فارسی
+
+> A free, open-source web app for reading Persian and mixed RTL/LTR Markdown, rendering Mermaid diagrams and exporting A4 PDFs.
+
+فایل Markdown را انتخاب کنید یا متن آن را بچسبانید. متن فارسی راست‌به‌چپ و کدها چپ‌به‌راست نمایش داده می‌شوند. برای گرفتن PDF، در پنجرهٔ چاپ گزینهٔ Save as PDF را انتخاب کنید.
+
+Local files and pasted Markdown are processed in the browser. Remote images and public Markdown URLs may make external requests. Public Markdown links require CORS support. Use Markdown source to preserve headings, tables and fenced Mermaid blocks.
+
+## Links
+
+- [Open the Markdown viewer](https://markdown-viewer.ir/): Persian interface, syntax highlighting, tables, footnotes, checklists and themes.
+- [GitHub repository](https://github.com/alihoushy/persian-markdown-preview): Source code, screenshots, setup instructions and MIT license.

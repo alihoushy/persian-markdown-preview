@@ -3,14 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="نمایش آنلاین فایل Markdown با پشتیبانی بهتر از فارسی، راست‌چین و کدهای چپ‌چین"
-    />
-    <title>پیش‌نمایش Markdown فارسی</title>
+    <title>پیش‌نمایش آنلاین مارک‌داون فارسی | تبدیل Markdown به PDF</title>
+    <meta name="description" content="فایل Markdown را در مرورگر باز کنید یا متن را بچسبانید. نمایش راست‌به‌چپ فارسی، کد چپ‌به‌راست، جدول و نمودار Mermaid با خروجی PDF رایگان." />
+    <link rel="canonical" href="https://markdown-viewer.ir/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="robots" content="max-image-preview:large" />
+    <script>
+      if (new URLSearchParams(location.search).has('url')) {
+        document.querySelector('meta[name="robots"]').content = 'noindex, nofollow';
+      }
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fa_IR" />
+    <meta property="og:site_name" content="پیش‌نمایش مارک‌داون فارسی" />
+    <meta property="og:url" content="https://markdown-viewer.ir/" />
+    <meta property="og:title" content="پیش‌نمایش آنلاین مارک‌داون فارسی | تبدیل Markdown به PDF" />
+    <meta property="og:description" content="نمایش فارسی راست‌به‌چپ، جدول، کد و نمودار Mermaid و دریافت PDF در مرورگر." />
+    <meta property="og:image" content="https://markdown-viewer.ir/preview.webp" />
+    <meta property="og:image:alt" content="پیش‌نمایش سند فارسی و نمودار Mermaid در پوستهٔ روشن" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://markdown-viewer.ir/preview.webp" />
+    <meta name="twitter:image:alt" content="پیش‌نمایش سند فارسی و نمودار Mermaid در پوستهٔ روشن" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://markdown-viewer.ir/#website",
+            "url": "https://markdown-viewer.ir/",
+            "name": "پیش‌نمایش مارک‌داون فارسی",
+            "alternateName": "Persian Markdown Preview",
+            "inLanguage": "fa"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://markdown-viewer.ir/#app",
+            "name": "پیش‌نمایش مارک‌داون فارسی",
+            "alternateName": "Persian Markdown Preview",
+            "url": "https://markdown-viewer.ir/",
+            "description": "نمایش مارک‌داون فارسی، جدول، کد و نمودارهای Mermaid با خروجی PDF در مرورگر",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "inLanguage": "fa",
+            "isAccessibleForFree": true,
+            "screenshot": "https://markdown-viewer.ir/preview.webp",
+            "sameAs": "https://github.com/alihoushy/persian-markdown-preview",
+            "license": "https://opensource.org/license/mit/"
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main>
+        <h1>پیش‌نمایش مارک‌داون فارسی</h1>
+        <p>با این ابزار رایگان و متن‌باز، فایل Markdown را باز کنید یا متن را بچسبانید. متن فارسی راست‌به‌چپ و کدها چپ‌به‌راست نمایش داده می‌شوند. جدول‌ها و نمودارهای Mermaid را ببینید و خروجی PDF بگیرید.</p>
+        <p>فایل محلی و متن واردشده در مرورگر پردازش می‌شوند.</p>
+        <a href="https://github.com/alihoushy/persian-markdown-preview">کد منبع و راهنمای Persian Markdown Preview در GitHub</a>
+        <noscript>برای نمایش فایل و دریافت PDF، جاوااسکریپت مرورگر را فعال کنید.</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -277,10 +277,10 @@ export default function App() {
                 <GitHubBadge />
               </div>
               <h1 className="text-3xl font-black tracking-tight text-base-content md:text-5xl">
-                مارک داون فارسی
+                پیش‌نمایش مارک‌داون فارسی
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-8 text-base-content/70">
-                فایل Markdown را انتخاب کنید و خروجی برای فارسی ببین.
+                فایل Markdown را انتخاب کنید یا متن را بچسبانید. متن فارسی، جدول‌ها و نمودارهای Mermaid را ببینید و خروجی PDF بگیرید.
               </p>
             </div>
 
